@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Infrastructure Project Matrix</title>
+  <style>
+    * { margin:0; padding:0; box-sizing:border-box; }
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      padding: 20px;
+    }
+    .container {
+      max-width: 100%;
+      margin: 0 auto;
+      background: white;
+      border-radius: 12px;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+      overflow: hidden;
+    }
+    .header {
+      background: linear-gradient(135deg, #2c3e50, #34495e);
+      color: white;
+      padding: 30px;
+      text-align: center;
+    }
+    .header h1 { font-size: 2.2rem; font-weight: 600; margin-bottom: 8px; }
+    .header p { font-size: 1.05rem; opacity: 0.9; }
+    .matrix-container { overflow-x:auto; padding:20px; }
+    .matrix {
+      border-collapse: collapse;
+      width: 100%;
+      min-width: 1400px;
+      background: white;
+      border-radius: 8px;
+      overflow: hidden;
+      box-shadow: 0 4px 6px rgba(0,0,0,0.07);
+    }
+    .matrix th {
+      background: linear-gradient(135deg, #34495e, #2c3e50);
+      color: white;
+      padding: 14px 10px;
+      text-align: center;
+      font-weight: 600;
+      font-size: 0.9rem;
+      border: 1px solid #2c3e50;
+      position: sticky; top: 0; z-index: 10;
+    }
+    .matrix th.category-header {
+      background: linear-gradient(135deg, #2c3e50, #34495e);
+      text-align: left; min-width: 230px;
+      position: sticky; left: 0; z-index: 11;
+    }
+    .matrix td {
+      padding: 12px; text-align: center;
+      border: 1px solid #e0e6ed; font-weight: 500;
+      transition: all 0.2s ease;
+    }
+    .matrix td.category-cell {
+      background: #f8f9fa; text-align:left; font-weight: 600; color:#2c3e50;
+      border-right: 2px solid #34495e;
+      position: sticky; left: 0; z-index: 5; display:flex; align-items:center; gap:8px;
+    }
+    .status-cell {
+      cursor: pointer; font-weight: 700; font-size: 0.85rem;
+      text-transform: uppercase; letter-spacing: 0.3px;
+      user-select: none;
+    }
+    .finished   { background: linear-gradient(135deg, #27ae60, #2ecc71); color:#fff; }
+    .in-progress{ background: linear-gradient(135deg, #f39c12, #e67e22); color:#fff; }
+    .pending    { background: linear-gradient(135deg, #e74c3c, #c0392b); color:#fff; }
+    .status-cell:hover { transform: scale(1.03); box-shadow: 0 4px 8px rgba(0,0,0,0.15); }
+    .stats-section { background: #f8f9fa; border-top: 1px solid #e0e6ed; padding: 24px 20px 32px; }
+    .charts-container { display:flex; justify-content:center; gap:40px; margin-bottom:24px; flex-wrap:wrap; }
+    .chart-item { display:flex; flex-direction:column; align-items:center; gap:12px; }
+    .pie-chart {
+      width: 120px; height: 120px; border-radius:50%; position:relative;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.15); transition: transform 0.3s ease;
+    }
+    .pie-chart.finished-chart{ background: conic-gradient(#27ae60 0deg var(--finished-angle), #e0e6ed var(--finished-angle) 360deg); }
+    .pie-chart.progress-chart{ background: conic-gradient(#f39c12 0deg var(--progress-angle), #e0e6ed var(--progress-angle) 360deg); }
+    .pie-chart.pending-chart { background: conic-gradient(#e74c3c 0deg var(--pending-angle),  #e0e6ed var(--pending-angle)  360deg); }
+    .pie-chart:hover { transform: scale(1.05); }
+    .chart-center {
+      position:absolute; top:50%; left:50%; transform:translate(-50%,-50%);
+      background:white; width:72px; height:72px; border-radius:50%;
+      display:flex; flex-direction:column; align-items:center; justify-content:center;
+      font-weight:bold; font-size:1.05rem; color:#2c3e50; box-shadow:0 2px 8px rgba(0,0,0,0.1);
+    }
+    .chart-center .percentage { font-size: 1.05rem; font-weight: 800; }
+    .chart-center .count { font-size: 0.72rem; color: #7f8c8d; margin-top: -2px; }
+    .chart-label { font-weight: 700; color: #2c3e50; font-size: 1.05rem; }
+    .legend { display:flex; justify-content:center; gap:22px; flex-wrap:wrap; }
+    .legend-item {
+      display:flex; align-items:center; gap:8px; font-weight:700; cursor:pointer;
+      padding:8px 16px; border-radius:6px; transition:all 0.2s ease; border:2px solid transparent;
+      user-select:none;
+    }
+    .legend-item:hover { background: rgba(52,73,94,0.08); transform: translateY(-1px); }
+    .legend-item.active { border-color:#34495e; background: rgba(52,73,94,0.10); transform: scale(1.03); }
+    .status-cell.filtered { background:#bdc3c7 !important; color:#ffffff !important; opacity:0.6; }
+    .legend-color { width:20px; height:20px; border-radius:4px; }
+    .legend-color.finished { background:#27ae60; }
+    .legend-color.in-progress { background:#f39c12; }
+    .legend-color.pending { background:#e74c3c; }
+    .toolbar {
+      display:flex; justify-content:space-between; align-items:center;
+      padding:10px 20px 0 20px; gap:12px; flex-wrap:wrap;
+    }
+    .right { display:flex; gap:8px; }
+    button.simple {
+      background:#34495e; color:#fff; border:none; padding:8px 12px; border-radius:6px;
+      font-weight:600; cursor:pointer;
+    }
+    button.simple:hover { filter:brightness(1.1); }
+    input#searchBox {
+      padding:8px 10px; border:1px solid #cbd5e1; border-radius:6px; min-width: 220px;
+    }
+    @media (max-width: 768px) {
+      .header h1 { font-size: 1.6rem; }
+      .matrix th, .matrix td { padding: 8px 6px; font-size: 0.8rem; }
+      .legend { gap: 14px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>Infrastructure Project Matrix</h1>
+      <p>Development Status Tracking Dashboard</p>
+    </div>
+
+    <div class="toolbar">
+      <div class="left">
+        <input type="text" id="searchBox" placeholder="Search category or developer..."/>
+      </div>
+      <div class="right">
+        <button class="simple" id="resetBtn">Reset Filters</button>
+        <button class="simple" id="fullscreenBtn">Full Screen</button>
+      </div>
+    </div>
+
+    <div class="matrix-container">
+      <table class="matrix">
+        <thead id="matrixHead">
+          <tr id="headerRow">
+            <th class="category-header">Work Categories</th>
+          </tr>
+        </thead>
+        <tbody id="matrixBody"></tbody>
+      </table>
+    </div>
+
+    <div class="stats-section">
+      <div class="charts-container">
+        <div class="chart-item">
+          <div class="pie-chart finished-chart" id="finishedChart">
+            <div class="chart-center">
+              <div class="percentage" id="finishedChartPercent">0%</div>
+              <div class="count" id="finishedChartCount">0 tasks</div>
+            </div>
+          </div>
+          <div class="chart-label">Finished</div>
+        </div>
+        <div class="chart-item">
+          <div class="pie-chart progress-chart" id="progressChart">
+            <div class="chart-center">
+              <div class="percentage" id="progressChartPercent">0%</div>
+              <div class="count" id="progressChartCount">0 tasks</div>
+            </div>
+          </div>
+          <div class="chart-label">In Progress</div>
+        </div>
+        <div class="chart-item">
+          <div class="pie-chart pending-chart" id="pendingChart">
+            <div class="chart-center">
+              <div class="percentage" id="pendingChartPercent">0%</div>
+              <div class="count" id="pendingChartCount">0 tasks</div>
+            </div>
+          </div>
+          <div class="chart-label">Pending</div>
+        </div>
+      </div>
+
+      <div class="legend">
+        <div class="legend-item" onclick="filterStatus('finished')" data-status="finished">
+          <div class="legend-color finished"></div>
+          <span>Finished (<span id="finishedPercent">0%</span>)</span>
+        </div>
+        <div class="legend-item" onclick="filterStatus('in-progress')" data-status="in-progress">
+          <div class="legend-color in-progress"></div>
+          <span>In Progress (<span id="progressPercent">0%</span>)</span>
+        </div>
+        <div class="legend-item" onclick="filterStatus('pending')" data-status="pending">
+          <div class="legend-color pending"></div>
+          <span>Pending (<span id="pendingPercent">0%</span>)</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const categories = [
+      { name: 'Subgrade', icon: '🛣️' },
+      { name: 'Aggregate Base Course', icon: '🏗️' },
+      { name: 'Curbstone', icon: '🧱' },
+      { name: 'Bitumen Base Course', icon: '🛣️' },
+      { name: 'Bitumen Wearing Course', icon: '🛣️' },
+      { name: 'Pipe Laying & Valves', icon: '🔧' },
+      { name: 'Culverts', icon: '🌉' },
+      { name: 'Fire Hydrants', icon: '🚒' },
+      { name: 'House Connections', icon: '🏠' },
+      { name: 'MV Cables', icon: '⚡' },
+      { name: 'LV Cables', icon: '🔌' },
+      { name: 'Substations', icon: '⚡' },
+      { name: 'Irrigation Network', icon: '💧' },
+      { name: 'Sewerage Network', icon: '🚰' },
+      { name: 'Potable Water', icon: '💧' },
+      { name: 'Storm Water', icon: '🌧️' },
+      { name: 'Street Lighting', icon: '💡' },
+      { name: 'Telecom Network', icon: '📡' },
+      { name: 'Microducts', icon: '📶' },
+      { name: 'Manholes', icon: '🕳️' },
+      { name: 'Handholes', icon: '🔧' }
+    ];
+
+    const developers = [
+      'Ajdan','Maskan','Orbas','Nojoom','Alslam','Al Rashed 1',
+      'Dar & Emmar','Aldyar','Alarabia','Estismar','Obaiya','Makyun',
+      'Al Rashed 2','Al Habib','Al Tahaluf 1','Al Tahaluf 2','Abyatna','Eskan Tanmway'
+    ];
+
+    const statusOptions = ['finished','in-progress','pending'];
+    const statusLabels  = ['Finished','In Progress','Pending'];
+    let activeFilter = null;
+
+    function getRandomStatus(){ return statusOptions[Math.floor(Math.random()*statusOptions.length)]; }
+
+    function buildHeader(){
+      const headerRow = document.getElementById('headerRow');
+      developers.forEach(dev => {
+        const th = document.createElement('th');
+        th.textContent = dev;
+        headerRow.appendChild(th);
+      });
+    }
+
+    function createMatrix(){
+      const tbody = document.getElementById('matrixBody');
+      categories.forEach(cat => {
+        const tr = document.createElement('tr');
+
+        const catCell = document.createElement('td');
+        catCell.className = 'category-cell';
+        catCell.innerHTML = `<span>${cat.icon}</span><span>${cat.name}</span>`;
+        tr.appendChild(catCell);
+
+        developers.forEach(() => {
+          const td = document.createElement('td');
+          const status = getRandomStatus();
+          td.className = `status-cell ${status}`;
+          td.textContent = statusLabels[statusOptions.indexOf(status)];
+          td.onclick = () => toggleStatus(td);
+          tr.appendChild(td);
+        });
+
+        tbody.appendChild(tr);
+      });
+    }
+
+    function toggleStatus(cell){
+      const current = statusOptions.find(s => cell.classList.contains(s));
+      const nextIndex = (statusOptions.indexOf(current) + 1) % statusOptions.length;
+      const next = statusOptions[nextIndex];
+      cell.classList.remove(current);
+      cell.classList.add(next);
+      cell.textContent = statusLabels[nextIndex];
+      updateStatistics();
+      if(activeFilter){ applyFilter(activeFilter); }
+    }
+
+    function filterStatus(status){
+      const legendItems = document.querySelectorAll('.legend-item');
+      const cells = document.querySelectorAll('.status-cell');
+
+      if(activeFilter === status){
+        activeFilter = null;
+        legendItems.forEach(i => i.classList.remove('active'));
+        cells.forEach(c => c.classList.remove('filtered'));
+        return;
+      }
+      activeFilter = status;
+      legendItems.forEach(i => i.classList.toggle('active', i.dataset.status === status));
+      applyFilter(status);
+    }
+
+    function applyFilter(status){
+      const cells = document.querySelectorAll('.status-cell');
+      cells.forEach(c => {
+        if(c.classList.contains(status)) c.classList.remove('filtered');
+        else c.classList.add('filtered');
+      });
+    }
+
+    function updateStatistics(){
+      const cells = document.querySelectorAll('.status-cell');
+      const total = cells.length;
+      let f=0,p=0,n=0;
+      cells.forEach(c => {
+        if(c.classList.contains('finished')) f++;
+        else if(c.classList.contains('in-progress')) p++;
+        else if(c.classList.contains('pending')) n++;
+      });
+
+      const fp = Math.round((f/total)*100) || 0;
+      const pp = Math.round((p/total)*100) || 0;
+      const np = Math.round((n/total)*100) || 0;
+
+      document.getElementById('finishedChart').style.setProperty('--finished-angle', (fp/100)*360 + 'deg');
+      document.getElementById('progressChart').style.setProperty('--progress-angle', (pp/100)*360 + 'deg');
+      document.getElementById('pendingChart').style.setProperty('--pending-angle',  (np/100)*360 + 'deg');
+
+      document.getElementById('finishedChartPercent').textContent = fp + '%';
+      document.getElementById('finishedChartCount').textContent   = f + ' tasks';
+      document.getElementById('progressChartPercent').textContent = pp + '%';
+      document.getElementById('progressChartCount').textContent   = p + ' tasks';
+      document.getElementById('pendingChartPercent').textContent  = np + '%';
+      document.getElementById('pendingChartCount').textContent    = n + ' tasks';
+
+      document.getElementById('finishedPercent').textContent = fp + '%';
+      document.getElementById('progressPercent').textContent = pp + '%';
+      document.getElementById('pendingPercent').textContent  = np + '%';
+    }
+
+    function attachBasics(){
+      const search = document.getElementById('searchBox');
+      search.addEventListener('input', () => {
+        const q = search.value.toLowerCase().trim();
+        const rows = Array.from(document.querySelectorAll('#matrixBody tr'));
+        rows.forEach(row => {
+          const catText = row.querySelector('.category-cell')?.innerText.toLowerCase() || '';
+          let match = catText.includes(q);
+          if(!match && q){
+            // check developer headers
+            const idxs = [];
+            developers.forEach((d, i) => { if(d.toLowerCase().includes(q)) idxs.push(i); });
+            if(idxs.length>0){
+              // show row if any selected developer cell has non-empty status
+              const tds = row.querySelectorAll('td.status-cell');
+              match = idxs.some(i => !!tds[i] );
+            }
+          }
+          row.style.display = match || q==='' ? '' : 'none';
+        });
+      });
+
+      document.getElementById('resetBtn').onclick = () => {
+        document.querySelectorAll('.legend-item').forEach(i => i.classList.remove('active'));
+        document.querySelectorAll('.status-cell').forEach(c => c.classList.remove('filtered'));
+        activeFilter = null;
+        search.value='';
+        Array.from(document.querySelectorAll('#matrixBody tr')).forEach(r => r.style.display='');
+      };
+
+      document.getElementById('fullscreenBtn').onclick = () => {
+        if(!document.fullscreenElement){
+          document.documentElement.requestFullscreen().catch(()=>{});
+        } else {
+          document.exitFullscreen();
+        }
+      };
+    }
+
+    // Init
+    buildHeader();
+    createMatrix();
+    attachBasics();
+    updateStatistics();
+  </script>
+</body>
+</html>
